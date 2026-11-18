@@ -1,6 +1,6 @@
 # Ska ligga i repot som: .github/workflows/keepalive.yml
 #
-# Besöker samsök-appen var fjärde timme i en riktig (headless) webbläsare,
+# Besöker samsök-appen och bildkatalogen var fjärde timme i en riktig (headless) webbläsare,
 # så att Streamlit Community Clouds 12-timmarsgräns för "ingen trafik" inte nås.
 # (GitHub startar schemalagda körningar med upp till några timmars fördröjning,
 # så intervallet måste ha god marginal mot 12 timmar.)
@@ -10,7 +10,7 @@
 # aktivitet. Första steget nedan återaktiverar därför arbetsflödet vid varje
 # körning, så att 60-dagarsgränsen aldrig nås.
 
-name: Håll samsök-appen vaken
+name: Håll apparna vakna
 
 on:
   schedule:
@@ -23,7 +23,7 @@ permissions:
 jobs:
   besok-appen:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Återställ GitHubs 60-dagarsgräns
         env:
@@ -45,23 +45,33 @@ jobs:
           cat > besok.py << 'EOF'
           from playwright.sync_api import sync_playwright
 
-          URL = "https://sydvast-samsokning.streamlit.app/"
+          URLER = [
+              "https://sydvast-samsokning.streamlit.app/",
+              "https://bildarkiv.streamlit.app/",
+          ]
 
+          fel = 0
           with sync_playwright() as p:
               browser = p.chromium.launch()
-              page = browser.new_page()
-              page.goto(URL, wait_until="domcontentloaded", timeout=90000)
-              page.wait_for_timeout(8000)
+              for url in URLER:
+                  try:
+                      page = browser.new_page()
+                      page.goto(url, wait_until="domcontentloaded", timeout=90000)
+                      page.wait_for_timeout(8000)
 
-              knapp = page.get_by_role("button", name="Yes, get this app back up!")
-              if knapp.count() > 0:
-                  print("Appen sov - väcker den...")
-                  knapp.first.click()
-                  page.wait_for_timeout(60000)
-              else:
-                  print("Appen var vaken.")
-
-              print("Sidtitel:", page.title())
+                      knapp = page.get_by_role("button", name="Yes, get this app back up!")
+                      if knapp.count() > 0:
+                          print(url, "sov - väcker den...")
+                          knapp.first.click()
+                          page.wait_for_timeout(60000)
+                      else:
+                          print(url, "var vaken.")
+                      print("  Sidtitel:", page.title())
+                      page.close()
+                  except Exception as e:
+                      print(url, "FEL:", e)
+                      fel += 1
               browser.close()
+          raise SystemExit(1 if fel else 0)
           EOF
           python besok.py
