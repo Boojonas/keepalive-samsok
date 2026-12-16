@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   besok-appen:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Återställ GitHubs 60-dagarsgräns
@@ -31,7 +31,7 @@ jobs:
         run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/keepalive.yml/enable"
 
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
